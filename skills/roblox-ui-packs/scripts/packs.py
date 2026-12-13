@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Look up games in Intelfy and fetch a checked, data-only remix pack."""
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unicodedata
+import urllib.error
+import urllib.request
+import zipfile
+
+BASE = "https://intelfy.co/ui-packs"
+SLUG = r"[a-z0-9-]{1,64}"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def request(path, optional=False):
+    req = urllib.request.Request(BASE + path, headers={"User-Agent": "Intelfy-UI-Packs/1"})
+    try:
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=30) as response:
+            data = response.read(32_000_001)
+    except urllib.error.HTTPError as exc:
+        if optional and exc.code == 404:
+            return None
+        if exc.code in (401, 403):
+            raise ValueError("The public UI pack endpoint denied access. No credentials are needed.") from exc
+        raise
+    if len(data) > 32_000_000:
+        raise ValueError("Response exceeds 32 MB")
+    return data
+
+
+def norm(s):
+    return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", s).casefold()))
+
+
+def resolve(query):
+    if re.fullmatch(r"[1-9]\d{0,15}", query):
+        return int(query), None
+    q = norm(query)
+    if not q:
+        raise ValueError("A game name or universe ID is required")
+    result = json.loads(request("/games.json"))
+    games = [g for g in result["games"] if all(w in norm(g["name"]).split() for w in q.split())]
+    exact = [g for g in games if norm(g["name"]) == q]
+    if not exact:
+        exact = [g for g in games if norm(re.sub(r"\[[^]]*\]", "", g["name"])) == q]
+    if len(exact) != 1:
+        choices = [{"name": g["name"], "universeId": g["universeId"]} for g in games[:15]]
+        raise ValueError("No unique exact game. Use a confirmed universe ID. Matches: " +
+                         json.dumps(choices, ensure_ascii=False))
+    game = exact[0]
+    return int(game["universeId"]), game["name"]
+
+
+def unpack(blob, entry, uid, out):
+    if len(blob) != entry["bytes"] or hashlib.sha256(blob).hexdigest() != entry["sha256"]:
+        raise ValueError("Archive length or SHA-256 mismatch")
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        if sum(i.file_size for i in z.infolist()) > 64_000_000:
+            raise ValueError("Pack exceeds 64 MB uncompressed")
+        meta = json.loads(z.read("pack.json"))
+        if (meta["schema"], meta["game"]["universeId"], meta["slug"], meta["version"]) != (
+                1, uid, entry["slug"], entry["version"]):
+            raise ValueError("Pack identity mismatch")
+        allowed = {"pack.json", "preview.png", "layout.json", "tokens.json"}
+        for name in meta["art"]:
+            if not re.fullmatch(SLUG, name):
+                raise ValueError("Bad asset slug")
+            allowed.add(f"art/{name}.svg")
+        if set(z.namelist()) != allowed or len(z.namelist()) != len(allowed):
+            raise ValueError("Unexpected archive contents")
+        if out.exists():
+            raise ValueError(f"{out} already exists. Choose a fresh directory.")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+            stage = Path(tmp) / "checked"
+            (stage / "art").mkdir(parents=True)
+            for name in allowed:
+                (stage / name).write_bytes(z.read(name))
+            stage.rename(out)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game", nargs="?", help="Game name or universe ID")
+    parser.add_argument("--list", action="store_true", help="List the games with public UI packs")
+    parser.add_argument("--pack", help="Pack slug from the game index")
+    parser.add_argument("--version", type=int)
+    parser.add_argument("--out", type=Path, help="Fetch and extract into a new directory")
+    args = parser.parse_args()
+    if args.list:
+        if any((args.game, args.pack, args.version is not None, args.out)):
+            parser.error("Use --list on its own")
+        print(json.dumps(json.loads(request("/games.json")), indent=2, ensure_ascii=False))
+        return 0
+    if not args.game:
+        parser.error("Provide a game or use --list")
+    uid, name = resolve(args.game.strip())
+    base = f"/packs/{uid}/"
+    raw = request(base + "index.json", optional=True)
+    if raw is None:
+        print(json.dumps({"universeId": uid, "game": name, "packs": [], "status": "no_pack"}, ensure_ascii=False))
+        return 3
+    index = json.loads(raw)
+    if index["universeId"] != uid:
+        raise ValueError("Wrong game index")
+    if args.out is None:
+        print(json.dumps(index, indent=2, ensure_ascii=False))
+        return 0
+    options = [p for p in index["packs"] if (args.pack is None or p["slug"] == args.pack)
+               and (args.version is None or p["version"] == args.version)]
+    if len({p["slug"] for p in options}) != 1:
+        raise ValueError("Choose one available --pack and version from the game index")
+    entry = max(options, key=lambda p: p["version"])
+    if not re.fullmatch(SLUG, entry["slug"]) or type(entry["version"]) is not int or entry["version"] < 1:
+        raise ValueError("Invalid archive path")
+    unpack(request(base + "{slug}/v{version}.zip".format(**entry)), entry, uid, args.out)
+    print(json.dumps({"game": index["game"], "universeId": uid, "out": str(args.out.resolve()),
+                      "disclaimer": index["disclaimer"], **entry},
+                     ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, KeyError, zipfile.BadZipFile) as exc:
+        sys.exit(str(exc))

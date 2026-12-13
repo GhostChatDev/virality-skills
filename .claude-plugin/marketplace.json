@@ -1,12 +1,12 @@
 {
   "name": "virality-skills",
   "owner": { "name": "Intelfy", "url": "https://intelfy.co" },
-  "description": "Agent skills for making games people click on, built on Intelfy's free game data API.",
+  "description": "Create Roblox thumbnails with Intelfy's free image search and remix public, game-inspired UI packs by Intelfy.",
   "plugins": [
     {
       "name": "virality-skills",
       "source": "./",
-      "description": "roblox-thumbnails: thumbnails and icons for a Roblox game, based on what the most-played games in its niche show players."
+      "description": "Create Roblox thumbnails with Intelfy's free image search and remix public, game-inspired UI packs by Intelfy."
     }
   ]
 }

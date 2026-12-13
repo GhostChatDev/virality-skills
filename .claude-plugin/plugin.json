@@ -1,10 +1,10 @@
 {
   "name": "virality-skills",
-  "version": "0.1.0",
-  "description": "Agent skills for making games people click on, built on Intelfy's free game data API. First skill: roblox-thumbnails.",
+  "version": "0.3.0",
+  "description": "Create Roblox thumbnails with Intelfy's free image search and remix public, game-inspired UI packs by Intelfy.",
   "author": { "name": "Intelfy", "url": "https://intelfy.co" },
   "homepage": "https://github.com/Intelfy-Co/virality-skills",
   "repository": "https://github.com/Intelfy-Co/virality-skills",
   "license": "MIT",
-  "keywords": ["roblox", "thumbnails", "icons", "game-marketing", "nano-banana", "gemini"]
+  "keywords": ["roblox", "figma", "ui-packs", "thumbnails", "icons", "game-marketing", "nano-banana", "gemini"]
 }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox UI Packs"
+  short_description: "Remix public, game-inspired UI designs by Intelfy"
+  default_prompt: "Use $roblox-ui-packs to make an equipment shop in the style of Steal with Spider Arms."
