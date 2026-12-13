@@ -93,10 +93,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", nargs="?", help="Game name or universe ID")
     parser.add_argument("--list", action="store_true", help="List the games with public UI packs")
+    parser.add_argument("--choices", type=Path, help="Saved choices.json from styles.py")
+    parser.add_argument("--pick", type=int, help="Number chosen by the user in that gallery")
     parser.add_argument("--pack", help="Pack slug from the game index")
     parser.add_argument("--version", type=int)
     parser.add_argument("--out", type=Path, help="Fetch and extract into a new directory")
     args = parser.parse_args()
+    choice = None
+    if args.choices is not None or args.pick is not None:
+        if (not args.choices or not args.out or args.pick is None or args.pick < 1
+                or args.list or args.game is not None or args.pack is not None or args.version is not None):
+            parser.error("Use --choices FILE --pick NUMBER --out DIR together without other options")
+        choices = json.loads(args.choices.read_text(encoding="utf-8"))
+        if args.pick > len(choices) or choices[args.pick - 1]["number"] != args.pick:
+            raise ValueError("No such option in this gallery")
+        choice = choices[args.pick - 1]
+        if type(choice["universeId"]) is not int or choice["universeId"] <= 0:
+            raise ValueError("Invalid choice identity")
+        args.game = str(choice["universeId"])
+        args.pack, args.version = choice["slug"], choice["version"]
     if args.list:
         if any((args.game, args.pack, args.version is not None, args.out)):
             parser.error("Use --list on its own")
@@ -118,6 +133,8 @@ def main():
         return 0
     options = [p for p in index["packs"] if (args.pack is None or p["slug"] == args.pack)
                and (args.version is None or p["version"] == args.version)]
+    if choice and (len(options) != 1 or options[0]["sha256"] != choice["sha256"]):
+        raise ValueError("Selected pack changed or is unavailable. Show fresh previews before choosing again.")
     if len({p["slug"] for p in options}) != 1:
         raise ValueError("Choose one available --pack and version from the game index")
     entry = max(options, key=lambda p: p["version"])
@@ -133,5 +150,5 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, OSError, KeyError, zipfile.BadZipFile) as exc:
+    except (ValueError, OSError, KeyError, TypeError, IndexError, zipfile.BadZipFile) as exc:
         sys.exit(str(exc))

@@ -6,7 +6,7 @@ in Claude Code and in any agent that reads Agent Skills (a folder with a `SKILL.
 | skill | what it does |
 |---|---|
 | [`roblox-thumbnails`](skills/roblox-thumbnails/SKILL.md) | Makes thumbnails and icons for a Roblox game. It searches the thumbnails of the most-played games in the game's niche, sums up what they do differently from the less-played ones, asks how you want the images made (a Gemini API key with Nano Banana Pro is recommended), then writes the briefs, generates the images, rejects the bad ones and exports upload-ready files. |
-| [`roblox-ui-packs`](skills/roblox-ui-packs/SKILL.md) | Finds editable Intelfy designs inspired by a game and remixes screens, controls and vector icons in Figma. [Browse the public catalog](https://intelfy.co/ui-packs/). |
+| [`roblox-ui-packs`](skills/roblox-ui-packs/SKILL.md) | Shows similar Roblox UI previews and builds your chosen style in Figma. [Browse the public catalog](https://intelfy.co/ui-packs/). |
 
 ## Install
 
@@ -34,7 +34,7 @@ cp -R virality-skills/skills/roblox-ui-packs ~/.claude/skills/
 
 ## Remix a game UI
 
-Try asking “Make a shop in the style of Steal An Egg. Reuse the cart icon and change Shop to Store.”
+Try asking “Make an equipment shop for my Roblox game.” The agent shows up to three numbered previews from the public library. Pick a number, ask for more options or combine details from different screens. Once you choose, the agent builds your UI in Figma. Include a game name to narrow the search.
 
 For best results, [connect Figma](https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/) so the agent can build editable layers and check the rendered screen. The skill asks before switching to a local draft if Figma editing is unavailable. You can still browse and download packs without connecting.
 
@@ -42,8 +42,10 @@ The artwork in these packs is our own, created by Intelfy and inspired by the ga
 
 [Browse the UI packs](https://intelfy.co/ui-packs/) or use the public [game index](https://intelfy.co/ui-packs/games.json). No account or key is required.
 Run `python3 scripts/packs.py --list` from the skill directory to list available games.
-For a downloaded pack, extract its ZIP into an empty folder and run only the second command with that folder.
-Both scripts use Python 3.9 or later and the standard library.
+To try the picker yourself, run `python3 scripts/styles.py shop --out ./styles`, open `styles/index.html`, then fetch your choice with `python3 scripts/packs.py --choices ./styles/choices.json --pick 2 --out ./selected` (replace 2 with your choice).
+
+For a direct pack download and remix, use the commands below. If you already downloaded a pack, extract its ZIP into an empty folder and run only the remix command with that folder.
+The scripts use Python 3.9 or later and the standard library.
 
 ```bash
 cd skills/roblox-ui-packs
