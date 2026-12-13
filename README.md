@@ -36,6 +36,8 @@ cp -R virality-skills/skills/roblox-ui-packs ~/.claude/skills/
 
 Try asking “Make a shop in the style of Steal An Egg. Reuse the cart icon and change Shop to Store.”
 
+For best results, [connect Figma](https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/) so the agent can build editable layers and check the rendered screen. The skill asks before switching to a local draft if Figma editing is unavailable. You can still browse and download packs without connecting.
+
 The artwork in these packs is our own, created by Intelfy and inspired by the games listed. These are independent designs. The games and their creators do not sponsor or endorse these packs.
 
 [Browse the UI packs](https://intelfy.co/ui-packs/) or use the public [game index](https://intelfy.co/ui-packs/games.json). No account or key is required.
